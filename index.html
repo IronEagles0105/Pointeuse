@@ -308,7 +308,7 @@
         <input type="file" id="importFile" accept=".json" style="display:none" onchange="handleImport(event)">
       </div>
     </div>
-    <div class="foot">Pointeuse v2.3 · 39 h/sem</div>
+    <div class="foot">Pointeuse v2.4 · 39 h/sem</div>
   </section>
 </div>
 
@@ -531,7 +531,8 @@ document.getElementById('p-date').value=todayKey();
 onAbsFormChange();
 renderBadge();
 window.addEventListener('load',async()=>{msalApp=initMsal();if(msalApp){try{const accs=msalApp.getAllAccounts();if(accs.length){odAcc=accs[0];updOd('ok','Connecté : '+odAcc.username);}}catch(e){}}renderExportDirInfo();});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* Service worker : vérifie les mises à jour au démarrage et au retour dans l'appli, recharge automatiquement quand une nouvelle version est installée */
+if('serviceWorker'in navigator){const hadCtrl=!!navigator.serviceWorker.controller;let swReloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadCtrl||swReloaded)return;swReloaded=true;location.reload();});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{});});}).catch(()=>{});}
 </script>
 </body>
 </html>
