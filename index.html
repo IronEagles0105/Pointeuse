@@ -44,7 +44,10 @@
     .bgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px;}
     .bcard{background:var(--bg2);border-radius:var(--r);padding:14px 14px 12px;cursor:pointer;border:2px solid transparent;transition:all .15s;position:relative;}
     .bcard:active{transform:scale(.96);} .bcard.cur{border-color:var(--acc);} .bcard.dis{opacity:.38;}
-    .bcard .ico{font-size:24px;margin-bottom:6px;display:block;} .bcard .lbl{font-size:12px;color:var(--tx2);} .bcard .val{font-size:19px;font-weight:500;margin-top:2px;}
+    .bcard .ico{font-size:24px;margin-bottom:4px;display:block;} .bcard .lbl{font-size:12px;color:var(--tx2);} .bcard .val{font-size:19px;font-weight:500;}
+    .bcard .brow{display:flex;justify-content:space-between;align-items:baseline;gap:6px;}
+    .bcard .brow .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .bcard .brow .val{flex-shrink:0;}
     .bcard .edit-btn{position:absolute;top:6px;right:8px;background:none;border:none;cursor:pointer;font-size:15px;color:var(--tx3);padding:2px 4px;display:none;}
     .bcard.done .edit-btn,.bcard.cur .edit-btn{display:block;} .bcard.done .edit-btn{color:var(--acc);}
 
@@ -136,6 +139,9 @@
     .foot{text-align:center;padding:20px 16px 8px;font-size:12px;color:var(--tx3);}
     .pinfo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 16px 14px;padding:9px 12px;background:var(--bg2);border-radius:var(--rs);font-size:13px;color:var(--tx2);}
     .pinfo b{color:var(--tx);font-weight:600;}
+    .pfbtn{line-height:14px;padding:4px 12px 4px 10px;}
+    .pfico{position:relative;display:inline-block;font-size:13px;line-height:14px;}
+    .pfx{position:absolute;right:-7px;bottom:-3px;color:var(--red);font-size:10px;font-weight:800;line-height:1;}
     .fhint{font-size:11px;color:var(--tx3);margin-top:4px;}
     .finp:disabled{opacity:.5;}
   </style>
@@ -172,26 +178,26 @@
     <div class="bgrid">
       <div class="bcard cur" id="bc-arrivee" onclick="doBadge('arrivee')">
         <button class="edit-btn" onclick="event.stopPropagation();openSingleEdit('arrivee')">✏️</button>
-        <span class="ico">🚶</span><span class="lbl">Arrivée</span><div class="val" id="bv-arrivee">--:--</div>
+        <span class="ico">🚶</span><div class="brow"><span class="lbl">Arrivée</span><span class="val" id="bv-arrivee">--:--</span></div>
       </div>
       <div class="bcard dis" id="bc-pauseDebut" onclick="doBadge('pauseDebut')">
         <button class="edit-btn" onclick="event.stopPropagation();openSingleEdit('pauseDebut')">✏️</button>
-        <span class="ico">☕</span><span class="lbl">Début pause</span><div class="val" id="bv-pauseDebut">--:--</div>
+        <span class="ico">☕</span><div class="brow"><span class="lbl">Début pause</span><span class="val" id="bv-pauseDebut">--:--</span></div>
       </div>
       <div class="bcard dis" id="bc-pauseFin" onclick="doBadge('pauseFin')">
         <button class="edit-btn" onclick="event.stopPropagation();openSingleEdit('pauseFin')">✏️</button>
-        <span class="ico">▶️</span><span class="lbl">Fin pause</span><div class="val" id="bv-pauseFin">--:--</div>
+        <span class="ico">▶️</span><div class="brow"><span class="lbl">Fin pause</span><span class="val" id="bv-pauseFin">--:--</span></div>
       </div>
       <div class="bcard dis" id="bc-depart" onclick="doBadge('depart')">
         <button class="edit-btn" onclick="event.stopPropagation();openSingleEdit('depart')">✏️</button>
-        <span class="ico">🏠</span><span class="lbl">Départ</span><div class="val" id="bv-depart">--:--</div>
+        <span class="ico">🏠</span><div class="brow"><span class="lbl">Départ</span><span class="val" id="bv-depart">--:--</span></div>
       </div>
     </div>
     <div class="pgbox">
       <div class="pghdr"><span>Progression</span><span id="pglbl">0min / --</span></div>
       <div class="pgtrk"><div class="pgfll" id="pgfll" style="width:0%"></div></div>
     </div>
-    <div class="pinfo"><span id="pinfoTxt">Pause décomptée : --</span><button class="hedit" onclick="openDayEdit(todayKey())">Forcer</button></div>
+    <div class="pinfo"><span id="pinfoTxt">Pause décomptée : --</span><button class="hedit pfbtn" onclick="openDayEdit(todayKey())" title="Forcer la pause" aria-label="Forcer la pause"><span class="pfico">☕<span class="pfx">✕</span></span></button></div>
     <div class="sgrid">
       <div class="scard"><div class="slbl">Travaillé</div><div class="sval neu" id="ss-j">--</div></div>
       <div class="scard"><div class="slbl">Supp. jour</div><div class="sval neu" id="ss-je">--</div></div>
@@ -312,7 +318,7 @@
         <input type="file" id="importFile" accept=".json" style="display:none" onchange="handleImport(event)">
       </div>
     </div>
-    <div class="foot">Pointeuse v2.5 · 39 h/sem</div>
+    <div class="foot">Pointeuse v2.6 · 39 h/sem</div>
   </section>
 </div>
 
