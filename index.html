@@ -273,7 +273,8 @@
   <!-- RÉGLAGES -->
   <section class="scr" id="s-set">
     <div class="stit">Planning hebdomadaire</div>
-    <div class="setg" id="schedGrp"></div>
+    <div class="setg" id="schedGrp" style="margin-bottom:6px"></div>
+    <div class="fhint" id="schedHint" style="margin:0 20px 14px"></div>
 
     <div class="stit">Plages horaires</div>
     <div class="setg">
@@ -321,7 +322,7 @@
         <input type="file" id="importFile" accept=".json" style="display:none" onchange="handleImport(event)">
       </div>
     </div>
-    <div class="foot">Pointeuse v2.7 · 39 h/sem</div>
+    <div class="foot">Pointeuse v2.8 · 39 h/sem</div>
   </section>
 </div>
 
@@ -379,9 +380,16 @@ function keyToDate(k){return new Date(k+'T00:00:00')}
 /* Lecture seule mise en cache (évite de re-parser le JSON à chaque jour calculé) — ne jamais modifier l'objet retourné */
 let _roRaw=null,_roObj={};
 function ro(){const raw=localStorage.getItem('pt2')||'{}';if(raw!==_roRaw){_roRaw=raw;try{_roObj=JSON.parse(raw)}catch(e){_roObj={}}}return _roObj;}
-function getSched(){const s=ro().schedule||{};const o={};for(let i=0;i<7;i++)o[i]=Object.assign({},DFLT_SCHED[i],s[i]||{});return o;}
+/* ── Planning versionné : schedHist = [{from:'AAAA-MM-JJ', sched:{0..6}}] trié par date.
+      Chaque jour est calculé avec le planning en vigueur à sa date → modifier le planning ne change pas les jours passés.
+      Sans historique (anciennes données), le planning actuel (data.schedule) vaut pour toutes les dates. */
+function normSched(s){s=s||{};const o={};for(let i=0;i<7;i++)o[i]=Object.assign({},DFLT_SCHED[i],s[i]||{});return o;}
+function getSchedHist(d){d=d||ro();if(Array.isArray(d.schedHist)&&d.schedHist.length)return d.schedHist;return[{from:'0000-01-01',sched:normSched(d.schedule)}];}
+function schedEntryFor(hist,k){let e=hist[0];for(const h of hist){if(h.from<=k)e=h;else break;}return e;}
+function schedFor(k){return normSched(schedEntryFor(getSchedHist(),k).sched);}
+function getSched(){return schedFor(todayKey());}
 function getPlages(){return Object.assign({},DFLT_PL,(ro().plages||{}))}
-function dailyTarget(dow){const s=getSched()[dow];if(!s||!s.active)return 0;const[sh,sm]=s.start.split(':').map(Number);const[eh,em]=s.end.split(':').map(Number);return(eh*60+em)-(sh*60+sm)-(s.pause||0);}
+function dailyTarget(dow,k){const s=(k?schedFor(k):getSched())[dow];if(!s||!s.active)return 0;const[sh,sm]=s.start.split(':').map(Number);const[eh,em]=s.end.split(':').map(Number);return(eh*60+em)-(sh*60+sm)-(s.pause||0);}
 function easterDate(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),dy=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,dy);}
 function addDays(d,n){const r=new Date(d);r.setDate(r.getDate()+n);return r}
 function holidays(y){const e=easterDate(y);return{[dateToKey(new Date(y,0,1))]:"Jour de l'An",[dateToKey(addDays(e,1))]:"Lundi de Pâques",[dateToKey(new Date(y,4,1))]:"Fête du Travail",[dateToKey(new Date(y,4,8))]:"Victoire 1945",[dateToKey(addDays(e,39))]:"Ascension",[dateToKey(addDays(e,50))]:"Lundi de Pentecôte",[dateToKey(new Date(y,6,14))]:"Fête Nationale",[dateToKey(new Date(y,7,15))]:"Assomption",[dateToKey(new Date(y,10,1))]:"Toussaint",[dateToKey(new Date(y,10,11))]:"Armistice 1918",[dateToKey(new Date(y,11,25))]:"Noël"}}
@@ -395,9 +403,9 @@ function absInfo(k){const l=getAbs().filter(a=>k>=a.from&&k<=(a.to||a.from));if(
 /* Absence sur la journée entière uniquement (jour exclu du calcul) */
 function isAbsent(k){const i=absInfo(k);return i&&i.full?i.abs:null}
 /* Objectif effectif du jour : 0 si férié / absent, moitié si ½ journée CP/RTT */
-function dayTarget(k){const t=dailyTarget(keyToDate(k).getDay());if(!t||isHoliday(k))return 0;const i=absInfo(k);if(!i)return t;return i.full?0:t/2;}
+function dayTarget(k){const t=dailyTarget(keyToDate(k).getDay(),k);if(!t||isHoliday(k))return 0;const i=absInfo(k);if(!i)return t;return i.full?0:t/2;}
 /* Pause imposée (min) : valeur du planning du jour ; aucune sur un jour non travaillé ou une ½ journée d'absence */
-function requiredPause(k){const s=getSched()[keyToDate(k).getDay()];if(!s||!s.active)return 0;const i=absInfo(k);if(i&&!i.full)return 0;return s.pause||0;}
+function requiredPause(k){const s=schedFor(k)[keyToDate(k).getDay()];if(!s||!s.active)return 0;const i=absInfo(k);if(i&&!i.full)return 0;return s.pause||0;}
 /* Pause décomptée : forcée si saisie, sinon max(pause réelle, pause imposée) une fois la pause terminée ou la journée finie */
 function pauseInfo(day,k){let real=null;if(day.pauseDebut){const pe=day.pauseFin||(day.depart?null:Date.now());if(pe)real=Math.max(0,(pe-day.pauseDebut)/60000);}if(typeof day.pauseForce==='number')return{min:day.pauseForce,real,mode:'force'};const req=requiredPause(k);if(!day.depart&&!day.pauseFin)return{min:real||0,real,mode:'live',req};const r=real||0;return r>=req?{min:r,real,mode:'real',req}:{min:req,real,mode:'min',req};}
 /* Heures sup payées */
@@ -412,7 +420,7 @@ function timeStrToTs(dateKey,timeStr){if(!timeStr)return null;return new Date(da
 function tsToTimeStr(ts){if(!ts)return'';const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())}
 function weekStart(d){const r=new Date(d);r.setHours(0,0,0,0);const dw=r.getDay()||7;r.setDate(r.getDate()-dw+1);return r}
 /* Heures sup nettes sur la période (heures sup payées dans la période déduites) */
-function periodExtra(from,to){const days=(ro().days||{});let tot=0;const d=new Date(from);d.setHours(0,0,0,0);const end=new Date(to);end.setHours(23,59,59);while(d<=end){const k=dateToKey(d);if(dailyTarget(d.getDay())>0&&!isHoliday(k)&&!isAbsent(k)){const w=calcWorked(days[k]||{},k);if(w!==null)tot+=w-dayTarget(k);}d.setDate(d.getDate()+1);}return tot-paidSum(dateToKey(from),dateToKey(end));}
+function periodExtra(from,to){const days=(ro().days||{});let tot=0;const d=new Date(from);d.setHours(0,0,0,0);const end=new Date(to);end.setHours(23,59,59);while(d<=end){const k=dateToKey(d);if(dailyTarget(d.getDay(),k)>0&&!isHoliday(k)&&!isAbsent(k)){const w=calcWorked(days[k]||{},k);if(w!==null)tot+=w-dayTarget(k);}d.setDate(d.getDate()+1);}return tot-paidSum(dateToKey(from),dateToKey(end));}
 /* Badges autorisés : la pause est facultative (départ possible directement après l'arrivée), mais pas de départ pendant la pause */
 function canBadge(day,type){if(day[type])return false;if(type==='arrivee')return true;if(!day.arrivee)return false;if(type==='pauseDebut')return!day.depart;if(type==='pauseFin')return!!day.pauseDebut&&!day.depart;if(type==='depart')return!day.pauseDebut||!!day.pauseFin;return false;}
 
@@ -437,7 +445,7 @@ function renderHist(){
   document.getElementById('perLabel').textContent=getPeriodLabel();
   document.getElementById('navNext').disabled=(perOffset>=0);
   const entries=[];const d=new Date(from);d.setHours(0,0,0,0);
-  while(d<=to){const k=dateToKey(d);const base=dailyTarget(d.getDay());const dd=days[k];const h=isHoliday(k);const ai=absInfo(k);const full=!!(ai&&ai.full);const w=calcWorked(dd||{},k);const paid=paidOn(k);if(base>0||w!==null||paid>0)entries.unshift({k,date:new Date(d),tgt:dayTarget(k),worked:w,holiday:h,abs:ai,full,paid,extra:w!==null&&base>0&&!h&&!full?w-dayTarget(k):null});d.setDate(d.getDate()+1);}
+  while(d<=to){const k=dateToKey(d);const base=dailyTarget(d.getDay(),k);const dd=days[k];const h=isHoliday(k);const ai=absInfo(k);const full=!!(ai&&ai.full);const w=calcWorked(dd||{},k);const paid=paidOn(k);if(base>0||w!==null||paid>0)entries.unshift({k,date:new Date(d),tgt:dayTarget(k),worked:w,holiday:h,abs:ai,full,paid,extra:w!==null&&base>0&&!h&&!full?w-dayTarget(k):null});d.setDate(d.getDate()+1);}
   let totW=0,totE=0,wDays=0;entries.forEach(e=>{if(e.worked!==null&&!e.holiday&&!e.full){totW+=e.worked;wDays++;}if(e.extra!==null)totE+=e.extra;});
   const totP=paidSum(dateToKey(from),dateToKey(to));const net=totE-totP;
   document.getElementById('hsum').innerHTML=`<div class="srow"><span class="sk">${getPeriodLabel()}</span><span></span></div><div class="srow"><span class="sk">Jours travaillés</span><span class="sv">${wDays}</span></div><div class="srow"><span class="sk">Total travaillé</span><span class="sv">${fmtMin(totW)}</span></div>`+(totP>0?`<div class="srow"><span class="sk">Heures sup effectuées</span><span class="sv" style="color:${totE>=0?'var(--grn)':'var(--red)'}">${fmtMin(totE,true)}</span></div><div class="srow"><span class="sk">💶 Heures sup payées</span><span class="sv">${fmtMin(-totP,true)}</span></div><div class="srow"><span class="sk">Solde heures sup</span><span class="sv" style="color:${net>=0?'var(--grn)':'var(--red)'}">${fmtMin(net,true)}</span></div>`:`<div class="srow"><span class="sk">Heures supplémentaires</span><span class="sv" style="color:${totE>=0?'var(--grn)':'var(--red)'}">${fmtMin(totE,true)}</span></div>`);
@@ -457,9 +465,11 @@ function delPaid(id){if(!confirm('Supprimer cette déclaration d\'heures payées
 function renderPaid(){const l=getPaid();const el=document.getElementById('paidList');if(!l.length){el.innerHTML='<div style="text-align:center;color:var(--tx2);padding:2rem;font-size:14px;">Aucune heure sup payée</div>';return;}el.innerHTML=[...l].reverse().map(p=>{const dt=keyToDate(p.date);return`<div class="acard"><div><div class="atype">💶 Heures sup payées</div><div class="adts">${DSHORT[dt.getDay()]} ${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}</div><div class="adys">${fmtMin(p.minutes)}${p.note?' · '+p.note:''}</div></div><button class="xbtn" onclick="delPaid(${p.id})">✕</button></div>`}).join('');}
 
 /* ══ SETTINGS ══ */
-function renderSched(){const sched=getSched();const dnames=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];const dows=[1,2,3,4,5,6,0];document.getElementById('schedGrp').innerHTML=dows.map((dw,i)=>{const s=sched[dw];const tgt=dailyTarget(dw);return`<div class="setr"><div style="flex:1;min-width:90px;"><div class="slb">${dnames[i]}</div><div class="ssb">${s.active?`${s.start}→${s.end} · pause ${s.pause}min · ${fmtMin(tgt)}`:'Repos'}</div></div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">${s.active?`<input type="time" value="${s.start}" onchange="updSched(${dw},'start',this.value)" class="tinp" style="width:84px;"><input type="time" value="${s.end}" onchange="updSched(${dw},'end',this.value)" class="tinp" style="width:84px;"><input type="number" value="${s.pause}" min="0" max="120" onchange="updSched(${dw},'pause',this.value)" class="ninp"><span style="font-size:13px;color:var(--tx2)">min</span>`:''}<div class="tog ${s.active?'on':''}" onclick="togDay(${dw})"></div></div></div>`}).join('');}
-function togDay(dw){const d=load();if(!d.schedule)d.schedule={};const s=Object.assign({},DFLT_SCHED[dw],d.schedule[dw]||{});s.active=!s.active;d.schedule[dw]=s;save(d);renderSched();renderBadge();}
-function updSched(dw,field,val){const d=load();if(!d.schedule)d.schedule={};if(!d.schedule[dw])d.schedule[dw]=Object.assign({},DFLT_SCHED[dw]);d.schedule[dw][field]=field==='pause'?parseInt(val):val;save(d);renderSched();renderBadge();}
+function renderSched(){const sched=getSched();const dnames=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];const dows=[1,2,3,4,5,6,0];document.getElementById('schedGrp').innerHTML=dows.map((dw,i)=>{const s=sched[dw];const tgt=dailyTarget(dw);return`<div class="setr"><div style="flex:1;min-width:90px;"><div class="slb">${dnames[i]}</div><div class="ssb">${s.active?`${s.start}→${s.end} · pause ${s.pause}min · ${fmtMin(tgt)}`:'Repos'}</div></div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">${s.active?`<input type="time" value="${s.start}" onchange="updSched(${dw},'start',this.value)" class="tinp" style="width:84px;"><input type="time" value="${s.end}" onchange="updSched(${dw},'end',this.value)" class="tinp" style="width:84px;"><input type="number" value="${s.pause}" min="0" max="120" onchange="updSched(${dw},'pause',this.value)" class="ninp"><span style="font-size:13px;color:var(--tx2)">min</span>`:''}<div class="tog ${s.active?'on':''}" onclick="togDay(${dw})"></div></div></div>`}).join('');const ch=getSchedHist().filter(h=>h.from>'0000-01-01').map(h=>{const dt=keyToDate(h.from);return pad(dt.getDate())+'/'+pad(dt.getMonth()+1)+'/'+dt.getFullYear();});document.getElementById('schedHint').textContent="Les modifications s'appliquent à partir d'aujourd'hui : les jours passés gardent le planning de l'époque."+(ch.length?' Planning modifié le : '+ch.join(', ')+'.':'');}
+/* Modification du planning : crée (ou met à jour) la version en vigueur à partir d'aujourd'hui ; les versions antérieures ne bougent pas */
+function editSched(dw,fn){const d=load();const hist=getSchedHist(d).map(h=>({from:h.from,sched:normSched(h.sched)}));const today=todayKey();const cur=schedEntryFor(hist,today);let entry=cur;if(cur.from!==today){entry={from:today,sched:normSched(JSON.parse(JSON.stringify(cur.sched)))};hist.push(entry);hist.sort((a,b)=>a.from.localeCompare(b.from));}fn(entry.sched[dw]);const i=hist.indexOf(entry);if(i>0&&JSON.stringify(hist[i-1].sched)===JSON.stringify(entry.sched))hist.splice(i,1);d.schedHist=hist;d.schedule=normSched(schedEntryFor(hist,today).sched);save(d);renderSched();renderBadge();}
+function togDay(dw){editSched(dw,s=>{s.active=!s.active;});}
+function updSched(dw,field,val){if(field==='pause'){const v=parseInt(val);if(isNaN(v)||v<0){renderSched();return;}editSched(dw,s=>{s.pause=v;});}else{if(!val){renderSched();return;}editSched(dw,s=>{s[field]=val;});}}
 function renderPlages(){const p=getPlages();['arrMin','arrMax','depMin','depMax'].forEach(k=>document.getElementById('pl-'+k).value=p[k]);document.getElementById('pl-pauseMin').value=p.pauseMin;}
 function savePlages(){const d=load();d.plages={arrMin:document.getElementById('pl-arrMin').value,arrMax:document.getElementById('pl-arrMax').value,depMin:document.getElementById('pl-depMin').value,depMax:document.getElementById('pl-depMax').value,pauseMin:parseInt(document.getElementById('pl-pauseMin').value)||40};save(d);}
 function renderHolidays(){const y=new Date().getFullYear();document.getElementById('fyear').textContent=y;document.getElementById('flist').innerHTML=Object.entries(holidays(y)).map(([k,v])=>{const d=keyToDate(k);return`<div class="hlr"><span>${v}</span><span class="hld">${DSHORT[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)}</span></div>`}).join('');}
@@ -495,7 +505,7 @@ async function exportFile(filename,content,mime){
 /* ══ EXPORT / IMPORT ══ */
 /* Fusion de deux sauvegardes : jours fusionnés, listes (absences, HS payées) unies par id */
 function mergeData(base,over){const mg=Object.assign({},base,over);if(base.days&&over.days)mg.days=Object.assign({},base.days,over.days);['absences','paidOT'].forEach(f=>{if(base[f]&&over[f])mg[f]=[...base[f],...over[f]].filter((a,i,ar)=>ar.findIndex(b=>b.id===a.id)===i);});return mg;}
-function doExportCSV(){const data=ro();const days=data.days||{};let csv='\uFEFFDate,Jour,Arrivée,Déb.pause,Fin pause,Départ,Pause décomptée(min),Travaillé(min),Objectif(min),Supp/Déf(min),HS payées(min),Absence,Férié\n';const keys=[...new Set([...Object.keys(days),...getPaid().map(p=>p.date)])].sort();keys.forEach(k=>{const day=days[k]||{};const d=keyToDate(k);const dow=d.getDay();const base=dailyTarget(dow);const tgt=dayTarget(k);const w=calcWorked(day,k);const ai=absInfo(k);const hl=isHoliday(k);const ex=w!==null&&base>0&&!hl&&!(ai&&ai.full)?Math.round(w-tgt):'';const pz=day.arrivee?Math.round(pauseInfo(day,k).min):'';const pd=paidOn(k);csv+=[k,DSHORT[dow],fmtTs(day.arrivee),fmtTs(day.pauseDebut),fmtTs(day.pauseFin),fmtTs(day.depart),pz,w!==null?Math.round(w):'',tgt,ex,pd||'',ai?ai.list.map(absLabel).join(' + '):'',hl||''].join(',')+'\n';});exportFile('pointeuse_'+todayKey()+'.csv',csv,'text/csv;charset=utf-8');}
+function doExportCSV(){const data=ro();const days=data.days||{};let csv='\uFEFFDate,Jour,Arrivée,Déb.pause,Fin pause,Départ,Pause décomptée(min),Travaillé(min),Objectif(min),Supp/Déf(min),HS payées(min),Absence,Férié\n';const keys=[...new Set([...Object.keys(days),...getPaid().map(p=>p.date)])].sort();keys.forEach(k=>{const day=days[k]||{};const d=keyToDate(k);const dow=d.getDay();const base=dailyTarget(dow,k);const tgt=dayTarget(k);const w=calcWorked(day,k);const ai=absInfo(k);const hl=isHoliday(k);const ex=w!==null&&base>0&&!hl&&!(ai&&ai.full)?Math.round(w-tgt):'';const pz=day.arrivee?Math.round(pauseInfo(day,k).min):'';const pd=paidOn(k);csv+=[k,DSHORT[dow],fmtTs(day.arrivee),fmtTs(day.pauseDebut),fmtTs(day.pauseFin),fmtTs(day.depart),pz,w!==null?Math.round(w):'',tgt,ex,pd||'',ai?ai.list.map(absLabel).join(' + '):'',hl||''].join(',')+'\n';});exportFile('pointeuse_'+todayKey()+'.csv',csv,'text/csv;charset=utf-8');}
 function doExportJSON(){const d=load();exportFile('pointeuse_'+todayKey()+'.json',JSON.stringify(d,null,2),'application/json');}
 function doImport(){document.getElementById('importFile').click();}
 function handleImport(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(confirm('Fusionner ces données avec les données locales ?')){const mg=mergeData(load(),d);save(mg);renderAll();showToast('✅ Données importées',3000);}}catch(err){alert('Erreur : '+err.message);}};r.readAsText(f);}
