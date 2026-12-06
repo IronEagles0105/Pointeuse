@@ -132,6 +132,10 @@
     .single-stamp label{font-size:14px;color:var(--tx2);}
     .single-stamp input[type=time]{padding:10px 12px;border:1px solid var(--bdr);border-radius:var(--rs);font-size:18px;background:var(--bg);color:var(--tx);width:100%;text-align:center;}
     .foot{text-align:center;padding:20px 16px 8px;font-size:12px;color:var(--tx3);}
+    .pinfo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 16px 14px;padding:9px 12px;background:var(--bg2);border-radius:var(--rs);font-size:13px;color:var(--tx2);}
+    .pinfo b{color:var(--tx);font-weight:600;}
+    .fhint{font-size:11px;color:var(--tx3);margin-top:4px;}
+    .finp:disabled{opacity:.5;}
   </style>
 </head>
 <body>
@@ -183,6 +187,7 @@
       <div class="pghdr"><span>Progression</span><span id="pglbl">0min / --</span></div>
       <div class="pgtrk"><div class="pgfll" id="pgfll" style="width:0%"></div></div>
     </div>
+    <div class="pinfo"><span id="pinfoTxt">Pause décomptée : --</span><button class="hedit" onclick="openDayEdit(todayKey())">Forcer</button></div>
     <div class="sgrid">
       <div class="scard"><div class="slbl">Travaillé</div><div class="sval neu" id="ss-j">--</div></div>
       <div class="scard"><div class="slbl">Supp. jour</div><div class="sval neu" id="ss-je">--</div></div>
@@ -213,14 +218,22 @@
     <div class="stit">Ajouter une absence</div>
     <div class="aform">
       <div class="frow"><label class="flbl">Type</label>
-        <select class="fsel" id="a-type">
+        <select class="fsel" id="a-type" onchange="onAbsFormChange()">
           <option value="CP">Congés payés (CP)</option><option value="RTT">RTT</option>
           <option value="Maladie">Maladie</option><option value="Férié">Jour férié manuel</option>
           <option value="Formation">Formation</option><option value="Autre">Autre</option>
         </select>
       </div>
+      <div class="frow" id="a-half-row"><label class="flbl">Durée</label>
+        <select class="fsel" id="a-half" onchange="onAbsFormChange()">
+          <option value="">Journée complète</option>
+          <option value="am">½ journée — matin</option>
+          <option value="pm">½ journée — après-midi</option>
+        </select>
+        <div class="fhint" id="a-half-hint" style="display:none">Les heures badgées dans l'autre ½ journée sont comptées (objectif du jour divisé par 2, pas de pause imposée).</div>
+      </div>
       <div class="fr2">
-        <div><label class="flbl">Du</label><input type="date" class="finp" id="a-from"></div>
+        <div><label class="flbl">Du</label><input type="date" class="finp" id="a-from" onchange="onAbsFormChange()"></div>
         <div><label class="flbl">Au</label><input type="date" class="finp" id="a-to"></div>
       </div>
       <div class="frow"><label class="flbl">Note (optionnel)</label><input type="text" class="finp" id="a-note" placeholder="Vacances été…"></div>
@@ -228,6 +241,20 @@
     </div>
     <div class="stit">Absences enregistrées</div>
     <div id="absList"></div>
+
+    <div class="stit">Déclarer des heures sup payées</div>
+    <div class="aform">
+      <div class="frow"><label class="flbl">Date de paiement</label><input type="date" class="finp" id="p-date"></div>
+      <div class="fr2">
+        <div><label class="flbl">Heures</label><input type="number" class="finp" id="p-h" min="0" max="500" placeholder="0" inputmode="numeric"></div>
+        <div><label class="flbl">Minutes</label><input type="number" class="finp" id="p-m" min="0" max="59" placeholder="0" inputmode="numeric"></div>
+      </div>
+      <div class="frow"><label class="flbl">Note (optionnel)</label><input type="text" class="finp" id="p-note" placeholder="Paie de novembre…"></div>
+      <div class="fhint" style="margin:-6px 0 12px">Ces heures sont déduites du compteur d'heures sup à la date indiquée.</div>
+      <button class="btn1" onclick="addPaid()">Déclarer</button>
+    </div>
+    <div class="stit">Heures sup payées enregistrées</div>
+    <div id="paidList"></div>
   </section>
 
   <!-- RÉGLAGES -->
@@ -281,7 +308,7 @@
         <input type="file" id="importFile" accept=".json" style="display:none" onchange="handleImport(event)">
       </div>
     </div>
-    <div class="foot">Pointeuse v2.2 · 39 h/sem</div>
+    <div class="foot">Pointeuse v2.3 · 39 h/sem</div>
   </section>
 </div>
 
@@ -305,6 +332,11 @@
         <div class="stamp-item"><label>☕ Début pause</label><div class="si-row"><input type="time" id="mDay-pauseDebut"><button class="clr-btn" onclick="clearStamp('mDay-pauseDebut')">✕</button></div></div>
         <div class="stamp-item"><label>▶️ Fin pause</label><div class="si-row"><input type="time" id="mDay-pauseFin"><button class="clr-btn" onclick="clearStamp('mDay-pauseFin')">✕</button></div></div>
         <div class="stamp-item"><label>🏠 Départ</label><div class="si-row"><input type="time" id="mDay-depart"><button class="clr-btn" onclick="clearStamp('mDay-depart')">✕</button></div></div>
+      </div>
+      <div class="stamp-item" style="margin-top:14px">
+        <label>⏸️ Forcer la pause décomptée (min)</label>
+        <div class="si-row"><input type="number" id="mDay-pauseForce" min="0" max="600" inputmode="numeric" class="finp" placeholder="auto"><button class="clr-btn" onclick="clearStamp('mDay-pauseForce')">✕</button></div>
+        <div class="fhint" id="mDay-pauseHint">Vide = automatique</div>
       </div>
     </div>
     <div class="modal-foot"><button class="btn2" onclick="closeModal('modalDay')">Annuler</button><button class="btn1" onclick="saveDayEdit()">Enregistrer</button></div>
@@ -331,28 +363,50 @@ function pad(n){return String(n).padStart(2,'0')}
 function todayKey(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
 function dateToKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
 function keyToDate(k){return new Date(k+'T00:00:00')}
-function getSched(){const d=load();const s=d.schedule||{};const o={};for(let i=0;i<7;i++)o[i]=Object.assign({},DFLT_SCHED[i],s[i]||{});return o;}
-function getPlages(){return Object.assign({},DFLT_PL,(load().plages||{}))}
+/* Lecture seule mise en cache (évite de re-parser le JSON à chaque jour calculé) — ne jamais modifier l'objet retourné */
+let _roRaw=null,_roObj={};
+function ro(){const raw=localStorage.getItem('pt2')||'{}';if(raw!==_roRaw){_roRaw=raw;try{_roObj=JSON.parse(raw)}catch(e){_roObj={}}}return _roObj;}
+function getSched(){const s=ro().schedule||{};const o={};for(let i=0;i<7;i++)o[i]=Object.assign({},DFLT_SCHED[i],s[i]||{});return o;}
+function getPlages(){return Object.assign({},DFLT_PL,(ro().plages||{}))}
 function dailyTarget(dow){const s=getSched()[dow];if(!s||!s.active)return 0;const[sh,sm]=s.start.split(':').map(Number);const[eh,em]=s.end.split(':').map(Number);return(eh*60+em)-(sh*60+sm)-(s.pause||0);}
 function easterDate(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),dy=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,dy);}
 function addDays(d,n){const r=new Date(d);r.setDate(r.getDate()+n);return r}
 function holidays(y){const e=easterDate(y);return{[dateToKey(new Date(y,0,1))]:"Jour de l'An",[dateToKey(addDays(e,1))]:"Lundi de Pâques",[dateToKey(new Date(y,4,1))]:"Fête du Travail",[dateToKey(new Date(y,4,8))]:"Victoire 1945",[dateToKey(addDays(e,39))]:"Ascension",[dateToKey(addDays(e,50))]:"Lundi de Pentecôte",[dateToKey(new Date(y,6,14))]:"Fête Nationale",[dateToKey(new Date(y,7,15))]:"Assomption",[dateToKey(new Date(y,10,1))]:"Toussaint",[dateToKey(new Date(y,10,11))]:"Armistice 1918",[dateToKey(new Date(y,11,25))]:"Noël"}}
 function isHoliday(k){return holidays(parseInt(k))[k]||null}
-function getAbs(){return load().absences||[]}
-function isAbsent(k){return getAbs().find(a=>k>=a.from&&k<=(a.to||a.from))||null}
+function getAbs(){return ro().absences||[]}
+const HALF_TYPES=['CP','RTT'];
+const HALF_LBL={am:'matin',pm:'après-midi'};
+function absLabel(a){return a.type+(a.half?' ('+HALF_LBL[a.half]+')':'');}
+/* Infos d'absence du jour : full=true si journée entière couverte (absence complète, ou matin + après-midi) */
+function absInfo(k){const l=getAbs().filter(a=>k>=a.from&&k<=(a.to||a.from));if(!l.length)return null;const fa=l.find(a=>!a.half);if(fa)return{full:true,abs:fa,list:l};const am=l.some(a=>a.half==='am'),pm=l.some(a=>a.half==='pm');return{full:am&&pm,abs:l[0],list:l,half:am&&pm?null:(am?'am':'pm')};}
+/* Absence sur la journée entière uniquement (jour exclu du calcul) */
+function isAbsent(k){const i=absInfo(k);return i&&i.full?i.abs:null}
+/* Objectif effectif du jour : 0 si férié / absent, moitié si ½ journée CP/RTT */
+function dayTarget(k){const t=dailyTarget(keyToDate(k).getDay());if(!t||isHoliday(k))return 0;const i=absInfo(k);if(!i)return t;return i.full?0:t/2;}
+/* Pause imposée (min) : valeur du planning du jour ; aucune sur un jour non travaillé ou une ½ journée d'absence */
+function requiredPause(k){const s=getSched()[keyToDate(k).getDay()];if(!s||!s.active)return 0;const i=absInfo(k);if(i&&!i.full)return 0;return s.pause||0;}
+/* Pause décomptée : forcée si saisie, sinon max(pause réelle, pause imposée) une fois la pause terminée ou la journée finie */
+function pauseInfo(day,k){let real=null;if(day.pauseDebut){const pe=day.pauseFin||(day.depart?null:Date.now());if(pe)real=Math.max(0,(pe-day.pauseDebut)/60000);}if(typeof day.pauseForce==='number')return{min:day.pauseForce,real,mode:'force'};const req=requiredPause(k);if(!day.depart&&!day.pauseFin)return{min:real||0,real,mode:'live',req};const r=real||0;return r>=req?{min:r,real,mode:'real',req}:{min:req,real,mode:'min',req};}
+/* Heures sup payées */
+function getPaid(){return ro().paidOT||[]}
+function paidSum(fromKey,toKey){return getPaid().reduce((s,p)=>p.date>=fromKey&&p.date<=toKey?s+(p.minutes||0):s,0);}
+function paidOn(k){return paidSum(k,k);}
 function fmtTs(ts){if(!ts)return'--:--';const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())}
 function fmtMin(m,sign){if(m===null||isNaN(m))return'--';const s=sign?(m>=0?'+':'-'):(m<0?'-':'');const a=Math.abs(Math.round(m));const h=Math.floor(a/60),mn=a%60;return h>0?s+h+'h'+pad(mn):s+mn+'min';}
 function cc(m){return m>0?'pos':m<0?'neg':'neu'}
-function calcWorked(day){if(!day||!day.arrivee)return null;const end=day.depart||Date.now();let g=(end-day.arrivee)/60000,p=0;if(day.pauseDebut){const pe=day.pauseFin||(day.depart?day.pauseDebut+40*60000:Date.now());p=(pe-day.pauseDebut)/60000;}return Math.max(0,g-p);}
+function calcWorked(day,k){if(!day||!day.arrivee)return null;const end=day.depart||Date.now();const g=(end-day.arrivee)/60000;return Math.max(0,g-pauseInfo(day,k).min);}
 function timeStrToTs(dateKey,timeStr){if(!timeStr)return null;return new Date(dateKey+'T'+timeStr+':00').getTime();}
 function tsToTimeStr(ts){if(!ts)return'';const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())}
 function weekStart(d){const r=new Date(d);r.setHours(0,0,0,0);const dw=r.getDay()||7;r.setDate(r.getDate()-dw+1);return r}
-function periodExtra(from,to){const days=(load().days||{});let tot=0;const d=new Date(from);d.setHours(0,0,0,0);const end=new Date(to);end.setHours(23,59,59);while(d<=end){const k=dateToKey(d);const tgt=dailyTarget(d.getDay());if(tgt>0&&!isHoliday(k)&&!isAbsent(k)){const w=calcWorked(days[k]||{});if(w!==null)tot+=w-tgt;}d.setDate(d.getDate()+1);}return tot;}
+/* Heures sup nettes sur la période (heures sup payées dans la période déduites) */
+function periodExtra(from,to){const days=(ro().days||{});let tot=0;const d=new Date(from);d.setHours(0,0,0,0);const end=new Date(to);end.setHours(23,59,59);while(d<=end){const k=dateToKey(d);if(dailyTarget(d.getDay())>0&&!isHoliday(k)&&!isAbsent(k)){const w=calcWorked(days[k]||{},k);if(w!==null)tot+=w-dayTarget(k);}d.setDate(d.getDate()+1);}return tot-paidSum(dateToKey(from),dateToKey(end));}
+/* Badges autorisés : la pause est facultative (départ possible directement après l'arrivée), mais pas de départ pendant la pause */
+function canBadge(day,type){if(day[type])return false;if(type==='arrivee')return true;if(!day.arrivee)return false;if(type==='pauseDebut')return!day.depart;if(type==='pauseFin')return!!day.pauseDebut&&!day.depart;if(type==='depart')return!day.pauseDebut||!!day.pauseFin;return false;}
 
 /* ══ BADGE ══ */
-function doBadge(type){const data=load();const key=todayKey();if(!data.days)data.days={};if(!data.days[key])data.days[key]={};const day=data.days[key];const idx=ORDER.indexOf(type);if(idx>0&&!day[ORDER[idx-1]])return;if(day[type])return;const now=Date.now();const p=getPlages();const nh=new Date().getHours(),nm=new Date().getMinutes(),cur=nh*60+nm;day[type]=now;let msg='',mt='ok';const tMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m;};if(type==='arrivee'){if(cur<tMin(p.arrMin)){msg=`⚠️ Arrivée avant ${p.arrMin} — hors plage`;mt='warn';}else if(cur>tMin(p.arrMax)){msg=`⚠️ Arrivée après ${p.arrMax} — hors plage`;mt='warn';}else msg='✅ Bonne journée !';}else if(type==='pauseDebut'){msg=`☕ Bonne pause ! (min ${p.pauseMin} min)`;mt='info';}else if(type==='pauseFin'){const dur=(now-day.pauseDebut)/60000;if(dur<p.pauseMin){msg=`⚠️ Pause trop courte (${Math.round(dur)} min < ${p.pauseMin} min)`;mt='warn';}else msg=`✅ Pause de ${Math.round(dur)} min — bon appétit !`;}else if(type==='depart'){if(cur<tMin(p.depMin)){msg=`⚠️ Départ avant ${p.depMin} — hors plage`;mt='warn';}else if(cur>tMin(p.depMax)){msg=`⚠️ Départ après ${p.depMax} — hors plage`;mt='warn';}else{const w=calcWorked(day);msg=`✅ Bonne soirée ! · ${fmtMin(w)} travaillés`;}}save(data);showAlert(msg,mt,4000);renderBadge();if(odConnected())odSync();}
+function doBadge(type){const data=load();const key=todayKey();if(!data.days)data.days={};if(!data.days[key])data.days[key]={};const day=data.days[key];if(!canBadge(day,type))return;const now=Date.now();const req=requiredPause(key);const p=getPlages();const nh=new Date().getHours(),nm=new Date().getMinutes(),cur=nh*60+nm;day[type]=now;let msg='',mt='ok';const tMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m;};if(type==='arrivee'){if(cur<tMin(p.arrMin)){msg=`⚠️ Arrivée avant ${p.arrMin} — hors plage`;mt='warn';}else if(cur>tMin(p.arrMax)){msg=`⚠️ Arrivée après ${p.arrMax} — hors plage`;mt='warn';}else msg='✅ Bonne journée !';}else if(type==='pauseDebut'){msg=`☕ Bonne pause ! (min ${p.pauseMin} min)`;mt='info';}else if(type==='pauseFin'){const dur=(now-day.pauseDebut)/60000;if(typeof day.pauseForce!=='number'&&dur<req){msg=`⚠️ Pause de ${Math.round(dur)} min < ${req} min — ${req} min seront décomptées`;mt='warn';}else if(dur<p.pauseMin){msg=`⚠️ Pause trop courte (${Math.round(dur)} min < ${p.pauseMin} min)`;mt='warn';}else msg=`✅ Pause de ${Math.round(dur)} min — bon appétit !`;}else if(type==='depart'){const w=calcWorked(day,key);const pi=pauseInfo(day,key);const pTxt=pi.min>0?` (pause ${Math.round(pi.min)} min décomptée)`:'';if(cur<tMin(p.depMin)){msg=`⚠️ Départ avant ${p.depMin} — hors plage · ${fmtMin(w)} travaillés${pTxt}`;mt='warn';}else if(cur>tMin(p.depMax)){msg=`⚠️ Départ après ${p.depMax} — hors plage · ${fmtMin(w)} travaillés${pTxt}`;mt='warn';}else{msg=`✅ Bonne soirée ! · ${fmtMin(w)} travaillés${pTxt}`;}}save(data);showAlert(msg,mt,4000);renderBadge();if(odConnected())odSync();}
 
-function renderBadge(){const data=load();const key=todayKey();const day=(data.days||{})[key]||{};const ids=['bc-arrivee','bc-pauseDebut','bc-pauseFin','bc-depart'];ORDER.forEach((t,i)=>{const card=document.getElementById(ids[i]);document.getElementById('bv-'+t).textContent=fmtTs(day[t]);card.className='bcard';if(day[t])card.classList.add('done');else if(i===0||day[ORDER[i-1]])card.classList.add('cur');else card.classList.add('dis');const eb=card.querySelector('.edit-btn');if(eb)eb.style.display='block';});const dot=document.getElementById('sdot'),txt=document.getElementById('stxt');dot.className='dot';if(day.depart){dot.classList.add('done');txt.textContent='Journée terminée';}else if(day.pauseFin){dot.classList.add('working');txt.textContent='En cours de travail';}else if(day.pauseDebut){dot.classList.add('paused');txt.textContent='En pause déjeuner';}else if(day.arrivee){dot.classList.add('working');txt.textContent='En cours de travail';}else txt.textContent='Prêt à badger';const zone=document.getElementById('alertZone');if(!zone.innerHTML){const h=isHoliday(key);const a=isAbsent(key);if(h)showAlert(`🎉 Aujourd'hui : ${h}`,'info',0);else if(a)showAlert(`📅 Absence : ${a.type}${a.note?' — '+a.note:''}`,'info',0);}const dow=new Date().getDay();const tgt=dailyTarget(dow);const worked=calcWorked(day);const pct=tgt>0&&worked!==null?Math.min(110,(worked/tgt)*100):0;const fill=document.getElementById('pgfll');fill.style.width=pct+'%';fill.className='pgfll'+(pct>=100?' over':'');document.getElementById('pglbl').textContent=(worked!==null?fmtMin(worked):'0min')+' / '+fmtMin(tgt);const extra=worked!==null&&tgt>0?worked-tgt:null;setStat('ss-j',worked!==null?fmtMin(worked):'--','neu');setStat('ss-je',extra!==null?fmtMin(extra,true):'--',extra!==null?cc(extra):'neu');const now=new Date();const we=periodExtra(weekStart(now),now);const me=periodExtra(new Date(now.getFullYear(),now.getMonth(),1),now);setStat('ss-s',fmtMin(we,true),cc(we));setStat('ss-m',fmtMin(me,true),cc(me));}
+function renderBadge(){const data=ro();const key=todayKey();const day=(data.days||{})[key]||{};const ids=['bc-arrivee','bc-pauseDebut','bc-pauseFin','bc-depart'];ORDER.forEach((t,i)=>{const card=document.getElementById(ids[i]);document.getElementById('bv-'+t).textContent=fmtTs(day[t]);card.className='bcard';if(day[t])card.classList.add('done');else if(canBadge(day,t))card.classList.add('cur');else card.classList.add('dis');const eb=card.querySelector('.edit-btn');if(eb)eb.style.display='block';});const dot=document.getElementById('sdot'),txt=document.getElementById('stxt');dot.className='dot';if(day.depart){dot.classList.add('done');txt.textContent='Journée terminée';}else if(day.pauseFin){dot.classList.add('working');txt.textContent='En cours de travail';}else if(day.pauseDebut){dot.classList.add('paused');txt.textContent='En pause déjeuner';}else if(day.arrivee){dot.classList.add('working');txt.textContent='En cours de travail';}else txt.textContent='Prêt à badger';const zone=document.getElementById('alertZone');if(!zone.innerHTML){const h=isHoliday(key);const ai=absInfo(key);if(h)showAlert(`🎉 Aujourd'hui : ${h}`,'info',0);else if(ai)showAlert(`📅 Absence : ${ai.list.map(a=>absLabel(a)+(a.note?' — '+a.note:'')).join(' + ')}`,'info',0);}const tgt=dayTarget(key);const worked=calcWorked(day,key);const req=requiredPause(key);let ptxt;if(typeof day.pauseForce==='number')ptxt=`Pause forcée : <b>${day.pauseForce} min</b>`;else if(day.arrivee&&(day.depart||day.pauseFin)){const pi=pauseInfo(day,key);ptxt=`Pause décomptée : <b>${Math.round(pi.min)} min</b>`+(pi.mode==='min'?` (minimum ${req} min)`:'');}else if(req>0)ptxt=`Pause imposée : <b>${req} min</b> minimum`;else{const ai=absInfo(key);ptxt=ai&&!ai.full?'Pas de pause imposée (½ journée)':'Pas de pause imposée';}document.getElementById('pinfoTxt').innerHTML=ptxt;const pct=tgt>0&&worked!==null?Math.min(110,(worked/tgt)*100):0;const fill=document.getElementById('pgfll');fill.style.width=pct+'%';fill.className='pgfll'+(pct>=100?' over':'');document.getElementById('pglbl').textContent=(worked!==null?fmtMin(worked):'0min')+' / '+fmtMin(tgt);const extra=worked!==null&&tgt>0?worked-tgt:null;setStat('ss-j',worked!==null?fmtMin(worked):'--','neu');setStat('ss-je',extra!==null?fmtMin(extra,true):'--',extra!==null?cc(extra):'neu');const now=new Date();const we=periodExtra(weekStart(now),now);const me=periodExtra(new Date(now.getFullYear(),now.getMonth(),1),now);setStat('ss-s',fmtMin(we,true),cc(we));setStat('ss-m',fmtMin(me,true),cc(me));}
 function setStat(id,v,c){const e=document.getElementById(id);e.textContent=v;e.className='sval '+c;}
 
 /* ══ ★ HISTORIQUE — NAVIGATION PAR PÉRIODE ★ ══ */
@@ -365,20 +419,28 @@ function setPer(p,btn){curPer=p;perOffset=0;document.querySelectorAll('.pbtn').f
 function navigate(dir){if(dir>0&&perOffset>=0)return;perOffset+=dir;renderHist();}
 
 function renderHist(){
-  const data=load();const days=data.days||{};const from=getFromDate();const to=getToDate();
+  const data=ro();const days=data.days||{};const from=getFromDate();const to=getToDate();
   document.getElementById('perLabel').textContent=getPeriodLabel();
   document.getElementById('navNext').disabled=(perOffset>=0);
   const entries=[];const d=new Date(from);d.setHours(0,0,0,0);
-  while(d<=to){const k=dateToKey(d);const dow=d.getDay();const tgt=dailyTarget(dow);const dd=days[k];const h=isHoliday(k);const a=isAbsent(k);const w=calcWorked(dd||{});if(tgt>0||w!==null)entries.unshift({k,date:new Date(d),tgt,worked:w,holiday:h,absent:a,extra:w!==null&&tgt>0&&!h&&!a?w-tgt:null});d.setDate(d.getDate()+1);}
-  let totW=0,totE=0,wDays=0;entries.forEach(e=>{if(e.worked!==null&&!e.holiday&&!e.absent){totW+=e.worked;wDays++;}if(e.extra!==null)totE+=e.extra;});
-  document.getElementById('hsum').innerHTML=`<div class="srow"><span class="sk">${getPeriodLabel()}</span><span></span></div><div class="srow"><span class="sk">Jours travaillés</span><span class="sv">${wDays}</span></div><div class="srow"><span class="sk">Total travaillé</span><span class="sv">${fmtMin(totW)}</span></div><div class="srow"><span class="sk">Heures supplémentaires</span><span class="sv" style="color:${totE>=0?'var(--grn)':'var(--red)'}">${fmtMin(totE,true)}</span></div>`;
+  while(d<=to){const k=dateToKey(d);const base=dailyTarget(d.getDay());const dd=days[k];const h=isHoliday(k);const ai=absInfo(k);const full=!!(ai&&ai.full);const w=calcWorked(dd||{},k);const paid=paidOn(k);if(base>0||w!==null||paid>0)entries.unshift({k,date:new Date(d),tgt:dayTarget(k),worked:w,holiday:h,abs:ai,full,paid,extra:w!==null&&base>0&&!h&&!full?w-dayTarget(k):null});d.setDate(d.getDate()+1);}
+  let totW=0,totE=0,wDays=0;entries.forEach(e=>{if(e.worked!==null&&!e.holiday&&!e.full){totW+=e.worked;wDays++;}if(e.extra!==null)totE+=e.extra;});
+  const totP=paidSum(dateToKey(from),dateToKey(to));const net=totE-totP;
+  document.getElementById('hsum').innerHTML=`<div class="srow"><span class="sk">${getPeriodLabel()}</span><span></span></div><div class="srow"><span class="sk">Jours travaillés</span><span class="sv">${wDays}</span></div><div class="srow"><span class="sk">Total travaillé</span><span class="sv">${fmtMin(totW)}</span></div>`+(totP>0?`<div class="srow"><span class="sk">Heures sup effectuées</span><span class="sv" style="color:${totE>=0?'var(--grn)':'var(--red)'}">${fmtMin(totE,true)}</span></div><div class="srow"><span class="sk">💶 Heures sup payées</span><span class="sv">${fmtMin(-totP,true)}</span></div><div class="srow"><span class="sk">Solde heures sup</span><span class="sv" style="color:${net>=0?'var(--grn)':'var(--red)'}">${fmtMin(net,true)}</span></div>`:`<div class="srow"><span class="sk">Heures supplémentaires</span><span class="sv" style="color:${totE>=0?'var(--grn)':'var(--red)'}">${fmtMin(totE,true)}</span></div>`);
   if(!entries.length){document.getElementById('hlist').innerHTML='<div style="text-align:center;color:var(--tx2);padding:2rem;font-size:14px;">Aucune donnée pour cette période</div>';return;}
-  document.getElementById('hlist').innerHTML=entries.map(e=>{const dd=days[e.k]||{};const dn=DSHORT[e.date.getDay()]+' '+pad(e.date.getDate())+'/'+pad(e.date.getMonth()+1);const arr=fmtTs(dd.arrivee),dep=fmtTs(dd.depart);const pdur=dd.pauseDebut&&dd.pauseFin?Math.round((dd.pauseFin-dd.pauseDebut)/60000)+'min':'--';let tag='';if(e.holiday)tag=`<div class="dtag">🎉 ${e.holiday}</div>`;else if(e.absent)tag=`<div class="dtag">📅 ${e.absent.type}</div>`;const ev=e.extra!==null?fmtMin(e.extra,true):(e.holiday||e.absent?'—':'--');const ec=e.extra!==null?(e.extra>=0?'var(--grn)':'var(--red)'):'var(--tx3)';return`<div class="dcard"><div style="flex:1;min-width:0"><div class="dn">${dn}</div><div class="dd">${arr} → ${dep} · pause ${pdur}</div>${tag}</div><div class="de" style="color:${ec}">${ev}</div><button class="hedit" onclick="openDayEdit('${e.k}')">✏️</button></div>`;}).join('');}
+  document.getElementById('hlist').innerHTML=entries.map(e=>{const dd=days[e.k]||{};const dn=DSHORT[e.date.getDay()]+' '+pad(e.date.getDate())+'/'+pad(e.date.getMonth()+1);const arr=fmtTs(dd.arrivee),dep=fmtTs(dd.depart);let pdur='--';if(dd.arrivee){const pi=pauseInfo(dd,e.k);if(pi.mode==='force')pdur=Math.round(pi.min)+'min (forcée)';else if(pi.mode==='min')pdur=Math.round(pi.min)+'min'+(pi.real!==null?` (réelle ${Math.round(pi.real)})`:' (auto)');else if(pi.min>0)pdur=Math.round(pi.min)+'min';}let tag='';if(e.holiday)tag=`<div class="dtag">🎉 ${e.holiday}</div>`;else if(e.abs)tag=`<div class="dtag">📅 ${e.abs.list.map(absLabel).join(' + ')}</div>`;if(e.paid>0)tag+=`<div class="dtag">💶 HS payées ${fmtMin(-e.paid,true)}</div>`;const ev=e.extra!==null?fmtMin(e.extra,true):(e.holiday||e.full?'—':'--');const ec=e.extra!==null?(e.extra>=0?'var(--grn)':'var(--red)'):'var(--tx3)';return`<div class="dcard"><div style="flex:1;min-width:0"><div class="dn">${dn}</div><div class="dd">${arr} → ${dep} · pause ${pdur}</div>${tag}</div><div class="de" style="color:${ec}">${ev}</div><button class="hedit" onclick="openDayEdit('${e.k}')">✏️</button></div>`;}).join('');}
 
 /* ══ ABSENCES ══ */
-function addAbs(){const type=document.getElementById('a-type').value;const from=document.getElementById('a-from').value;const to=document.getElementById('a-to').value||from;const note=document.getElementById('a-note').value.trim();if(!from){alert('Saisissez une date');return;}const d=load();if(!d.absences)d.absences=[];d.absences.push({id:Date.now(),type,from,to,note});d.absences.sort((a,b)=>a.from.localeCompare(b.from));save(d);document.getElementById('a-from').value=todayKey();document.getElementById('a-to').value=todayKey();document.getElementById('a-note').value='';renderAbs();renderBadge();}
+/* ½ journée possible uniquement pour CP / RTT, et sur un seul jour */
+function onAbsFormChange(){const type=document.getElementById('a-type').value;const row=document.getElementById('a-half-row');const sel=document.getElementById('a-half');const ok=HALF_TYPES.includes(type);row.style.display=ok?'':'none';if(!ok)sel.value='';const half=sel.value;const toI=document.getElementById('a-to');if(half){toI.value=document.getElementById('a-from').value;toI.disabled=true;}else toI.disabled=false;document.getElementById('a-half-hint').style.display=half?'':'none';}
+function addAbs(){const type=document.getElementById('a-type').value;const from=document.getElementById('a-from').value;const half=HALF_TYPES.includes(type)?document.getElementById('a-half').value:'';let to=half?from:(document.getElementById('a-to').value||from);const note=document.getElementById('a-note').value.trim();if(!from){alert('Saisissez une date');return;}if(to<from){alert('La date de fin est avant la date de début');return;}const d=load();if(!d.absences)d.absences=[];const ab={id:Date.now(),type,from,to,note};if(half)ab.half=half;d.absences.push(ab);d.absences.sort((a,b)=>a.from.localeCompare(b.from));save(d);document.getElementById('a-from').value=todayKey();document.getElementById('a-to').value=todayKey();document.getElementById('a-note').value='';document.getElementById('a-half').value='';onAbsFormChange();renderAbs();renderBadge();if(odConnected())odSync();}
 function delAbs(id){const d=load();d.absences=(d.absences||[]).filter(a=>a.id!==id);save(d);renderAbs();renderBadge();}
-function renderAbs(){const abs=getAbs();if(!abs.length){document.getElementById('absList').innerHTML='<div style="text-align:center;color:var(--tx2);padding:2rem;font-size:14px;">Aucune absence</div>';return;}document.getElementById('absList').innerHTML=[...abs].reverse().map(a=>{const fd=keyToDate(a.from);const td=keyToDate(a.to||a.from);const n=Math.round((td-fd)/86400000)+1;const ff=DSHORT[fd.getDay()]+' '+pad(fd.getDate())+'/'+pad(fd.getMonth()+1);const tf=a.to&&a.to!==a.from?' → '+DSHORT[td.getDay()]+' '+pad(td.getDate())+'/'+pad(td.getMonth()+1):'';return`<div class="acard"><div><div class="atype">${a.type}</div><div class="adts">${ff}${tf}</div><div class="adys">${n} jour${n>1?'s':''}${a.note?' · '+a.note:''}</div></div><button class="xbtn" onclick="delAbs(${a.id})">✕</button></div>`}).join('');}
+function renderAbs(){renderPaid();const abs=getAbs();if(!abs.length){document.getElementById('absList').innerHTML='<div style="text-align:center;color:var(--tx2);padding:2rem;font-size:14px;">Aucune absence</div>';return;}document.getElementById('absList').innerHTML=[...abs].reverse().map(a=>{const fd=keyToDate(a.from);const td=keyToDate(a.to||a.from);const n=Math.round((td-fd)/86400000)+1;const ff=DSHORT[fd.getDay()]+' '+pad(fd.getDate())+'/'+pad(fd.getMonth()+1);const tf=a.to&&a.to!==a.from?' → '+DSHORT[td.getDay()]+' '+pad(td.getDate())+'/'+pad(td.getMonth()+1):'';const dur=a.half?'½ journée · '+HALF_LBL[a.half]:`${n} jour${n>1?'s':''}`;return`<div class="acard"><div><div class="atype">${a.type}</div><div class="adts">${ff}${tf}</div><div class="adys">${dur}${a.note?' · '+a.note:''}</div></div><button class="xbtn" onclick="delAbs(${a.id})">✕</button></div>`}).join('');}
+
+/* ══ HEURES SUP PAYÉES ══ */
+function addPaid(){const date=document.getElementById('p-date').value;const h=parseInt(document.getElementById('p-h').value)||0;const m=parseInt(document.getElementById('p-m').value)||0;const note=document.getElementById('p-note').value.trim();if(!date){alert('Saisissez une date');return;}if(h<0||m<0||m>59){alert('Durée invalide');return;}const minutes=h*60+m;if(minutes<=0){alert('Saisissez une durée');return;}const d=load();if(!d.paidOT)d.paidOT=[];d.paidOT.push({id:Date.now(),date,minutes,note});d.paidOT.sort((a,b)=>a.date.localeCompare(b.date));save(d);document.getElementById('p-date').value=todayKey();document.getElementById('p-h').value='';document.getElementById('p-m').value='';document.getElementById('p-note').value='';renderPaid();renderBadge();showToast(`✅ ${fmtMin(minutes)} payées le ${date}`,3000);if(odConnected())odSync();}
+function delPaid(id){if(!confirm('Supprimer cette déclaration d\'heures payées ?'))return;const d=load();d.paidOT=(d.paidOT||[]).filter(p=>p.id!==id);save(d);renderPaid();renderBadge();}
+function renderPaid(){const l=getPaid();const el=document.getElementById('paidList');if(!l.length){el.innerHTML='<div style="text-align:center;color:var(--tx2);padding:2rem;font-size:14px;">Aucune heure sup payée</div>';return;}el.innerHTML=[...l].reverse().map(p=>{const dt=keyToDate(p.date);return`<div class="acard"><div><div class="atype">💶 Heures sup payées</div><div class="adts">${DSHORT[dt.getDay()]} ${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}</div><div class="adys">${fmtMin(p.minutes)}${p.note?' · '+p.note:''}</div></div><button class="xbtn" onclick="delPaid(${p.id})">✕</button></div>`}).join('');}
 
 /* ══ SETTINGS ══ */
 function renderSched(){const sched=getSched();const dnames=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];const dows=[1,2,3,4,5,6,0];document.getElementById('schedGrp').innerHTML=dows.map((dw,i)=>{const s=sched[dw];const tgt=dailyTarget(dw);return`<div class="setr"><div style="flex:1;min-width:90px;"><div class="slb">${dnames[i]}</div><div class="ssb">${s.active?`${s.start}→${s.end} · pause ${s.pause}min · ${fmtMin(tgt)}`:'Repos'}</div></div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">${s.active?`<input type="time" value="${s.start}" onchange="updSched(${dw},'start',this.value)" class="tinp" style="width:84px;"><input type="time" value="${s.end}" onchange="updSched(${dw},'end',this.value)" class="tinp" style="width:84px;"><input type="number" value="${s.pause}" min="0" max="120" onchange="updSched(${dw},'pause',this.value)" class="ninp"><span style="font-size:13px;color:var(--tx2)">min</span>`:''}<div class="tog ${s.active?'on':''}" onclick="togDay(${dw})"></div></div></div>`}).join('');}
@@ -417,19 +479,22 @@ async function exportFile(filename,content,mime){
 }
 
 /* ══ EXPORT / IMPORT ══ */
-function doExportCSV(){const data=load();const days=data.days||{};let csv='\uFEFFDate,Jour,Arrivée,Déb.pause,Fin pause,Départ,Travaillé(min),Objectif(min),Supp/Déf(min),Absence,Férié\n';Object.entries(days).sort().forEach(([k,day])=>{const d=keyToDate(k);const dow=d.getDay();const tgt=dailyTarget(dow);const w=calcWorked(day);const ab=isAbsent(k);const hl=isHoliday(k);const ex=w!==null&&tgt>0?Math.round(w-tgt):'';csv+=[k,DSHORT[dow],fmtTs(day.arrivee),fmtTs(day.pauseDebut),fmtTs(day.pauseFin),fmtTs(day.depart),w!==null?Math.round(w):'',tgt,ex,ab?ab.type:'',hl||''].join(',')+'\n';});exportFile('pointeuse_'+todayKey()+'.csv',csv,'text/csv;charset=utf-8');}
+/* Fusion de deux sauvegardes : jours fusionnés, listes (absences, HS payées) unies par id */
+function mergeData(base,over){const mg=Object.assign({},base,over);if(base.days&&over.days)mg.days=Object.assign({},base.days,over.days);['absences','paidOT'].forEach(f=>{if(base[f]&&over[f])mg[f]=[...base[f],...over[f]].filter((a,i,ar)=>ar.findIndex(b=>b.id===a.id)===i);});return mg;}
+function doExportCSV(){const data=ro();const days=data.days||{};let csv='\uFEFFDate,Jour,Arrivée,Déb.pause,Fin pause,Départ,Pause décomptée(min),Travaillé(min),Objectif(min),Supp/Déf(min),HS payées(min),Absence,Férié\n';const keys=[...new Set([...Object.keys(days),...getPaid().map(p=>p.date)])].sort();keys.forEach(k=>{const day=days[k]||{};const d=keyToDate(k);const dow=d.getDay();const base=dailyTarget(dow);const tgt=dayTarget(k);const w=calcWorked(day,k);const ai=absInfo(k);const hl=isHoliday(k);const ex=w!==null&&base>0&&!hl&&!(ai&&ai.full)?Math.round(w-tgt):'';const pz=day.arrivee?Math.round(pauseInfo(day,k).min):'';const pd=paidOn(k);csv+=[k,DSHORT[dow],fmtTs(day.arrivee),fmtTs(day.pauseDebut),fmtTs(day.pauseFin),fmtTs(day.depart),pz,w!==null?Math.round(w):'',tgt,ex,pd||'',ai?ai.list.map(absLabel).join(' + '):'',hl||''].join(',')+'\n';});exportFile('pointeuse_'+todayKey()+'.csv',csv,'text/csv;charset=utf-8');}
 function doExportJSON(){const d=load();exportFile('pointeuse_'+todayKey()+'.json',JSON.stringify(d,null,2),'application/json');}
 function doImport(){document.getElementById('importFile').click();}
-function handleImport(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(confirm('Fusionner ces données avec les données locales ?')){const ex=load();const mg=Object.assign({},ex,d);if(ex.days&&d.days)mg.days=Object.assign({},ex.days,d.days);if(ex.absences&&d.absences)mg.absences=[...(ex.absences||[]),...(d.absences||[])].filter((a,i,ar)=>ar.findIndex(b=>b.id===a.id)===i);save(mg);renderAll();showToast('✅ Données importées',3000);}}catch(err){alert('Erreur : '+err.message);}};r.readAsText(f);}
+function handleImport(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(confirm('Fusionner ces données avec les données locales ?')){const mg=mergeData(load(),d);save(mg);renderAll();showToast('✅ Données importées',3000);}}catch(err){alert('Erreur : '+err.message);}};r.readAsText(f);}
 function resetToday(){if(!confirm('Réinitialiser la journée en cours ?'))return;const d=load();if(d.days)delete d.days[todayKey()];save(d);renderBadge();showAlert('Journée réinitialisée','info',2000);}
 
 /* ══ ÉDITION BADGEAGES ══ */
 let _editType=null;
 function openSingleEdit(type){const key=todayKey();const day=(load().days||{})[key]||{};_editType=type;document.getElementById('mSingleTitle').textContent='Corriger — '+STAMP_LABELS[type];document.getElementById('mSingleLabel').textContent=STAMP_LABELS[type]+' ('+key+')';document.getElementById('mSingleTime').value=tsToTimeStr(day[type]);openModal('modalSingle');}
 function saveSingleEdit(){const key=todayKey();const timeStr=document.getElementById('mSingleTime').value;if(!timeStr){alert('Saisissez une heure');return;}const data=load();if(!data.days)data.days={};if(!data.days[key])data.days[key]={};data.days[key][_editType]=timeStrToTs(key,timeStr);save(data);closeModal('modalSingle');renderBadge();showAlert(`✅ ${STAMP_LABELS[_editType]} corrigé à ${timeStr}`,'ok',3000);if(odConnected())odSync();}
-function openDayEdit(key){const day=(load().days||{})[key]||{};document.getElementById('mDayDate').value=key;document.getElementById('mDay-arrivee').value=tsToTimeStr(day.arrivee);document.getElementById('mDay-pauseDebut').value=tsToTimeStr(day.pauseDebut);document.getElementById('mDay-pauseFin').value=tsToTimeStr(day.pauseFin);document.getElementById('mDay-depart').value=tsToTimeStr(day.depart);openModal('modalDay');}
-function onModalDateChange(){const key=document.getElementById('mDayDate').value;if(!key)return;const day=(load().days||{})[key]||{};document.getElementById('mDay-arrivee').value=tsToTimeStr(day.arrivee);document.getElementById('mDay-pauseDebut').value=tsToTimeStr(day.pauseDebut);document.getElementById('mDay-pauseFin').value=tsToTimeStr(day.pauseFin);document.getElementById('mDay-depart').value=tsToTimeStr(day.depart);}
-function saveDayEdit(){const key=document.getElementById('mDayDate').value;if(!key){alert('Saisissez une date');return;}const fields={arrivee:'mDay-arrivee',pauseDebut:'mDay-pauseDebut',pauseFin:'mDay-pauseFin',depart:'mDay-depart'};const data=load();if(!data.days)data.days={};if(!data.days[key])data.days[key]={};let changed=0;Object.entries(fields).forEach(([stamp,id])=>{const v=document.getElementById(id).value;if(v){data.days[key][stamp]=timeStrToTs(key,v);changed++;}else delete data.days[key][stamp];});if(changed===0)delete data.days[key];save(data);closeModal('modalDay');renderBadge();if(document.getElementById('s-hist').classList.contains('on'))renderHist();showToast(`✅ Journée du ${key} mise à jour`,3000);if(odConnected())odSync();}
+function fillDayModal(key){const day=(ro().days||{})[key]||{};document.getElementById('mDay-arrivee').value=tsToTimeStr(day.arrivee);document.getElementById('mDay-pauseDebut').value=tsToTimeStr(day.pauseDebut);document.getElementById('mDay-pauseFin').value=tsToTimeStr(day.pauseFin);document.getElementById('mDay-depart').value=tsToTimeStr(day.depart);document.getElementById('mDay-pauseForce').value=typeof day.pauseForce==='number'?day.pauseForce:'';const req=requiredPause(key);document.getElementById('mDay-pauseForce').placeholder=`auto (${req} min)`;document.getElementById('mDay-pauseHint').textContent=req>0?`Vide = automatique : la pause réelle, avec un minimum de ${req} min`:'Vide = automatique : pause réelle uniquement (pas de pause imposée ce jour)';}
+function openDayEdit(key){document.getElementById('mDayDate').value=key;fillDayModal(key);openModal('modalDay');}
+function onModalDateChange(){const key=document.getElementById('mDayDate').value;if(!key)return;fillDayModal(key);}
+function saveDayEdit(){const key=document.getElementById('mDayDate').value;if(!key){alert('Saisissez une date');return;}const fields={arrivee:'mDay-arrivee',pauseDebut:'mDay-pauseDebut',pauseFin:'mDay-pauseFin',depart:'mDay-depart'};const data=load();if(!data.days)data.days={};if(!data.days[key])data.days[key]={};let changed=0;Object.entries(fields).forEach(([stamp,id])=>{const v=document.getElementById(id).value;if(v){data.days[key][stamp]=timeStrToTs(key,v);changed++;}else delete data.days[key][stamp];});const pf=document.getElementById('mDay-pauseForce').value.trim();if(pf!==''&&!isNaN(parseInt(pf))&&parseInt(pf)>=0)data.days[key].pauseForce=parseInt(pf);else delete data.days[key].pauseForce;if(changed===0)delete data.days[key];save(data);closeModal('modalDay');renderBadge();if(document.getElementById('s-hist').classList.contains('on'))renderHist();showToast(`✅ Journée du ${key} mise à jour`,3000);if(odConnected())odSync();}
 function clearStamp(id){document.getElementById(id).value='';}
 function openModal(id){document.getElementById(id).classList.add('open');}
 function closeModal(id){document.getElementById(id).classList.remove('open');}
@@ -449,7 +514,7 @@ function odConnected(){return!!(msalApp&&odAcc)}
 async function odLogin(){msalApp=initMsal();if(!msalApp){alert('Saisissez d\'abord le Client ID Azure.');return;}try{const r=await msalApp.loginPopup({scopes:OD_SCOPES});odAcc=r.account;updOd('ok','Connecté : '+odAcc.username);await odSync();}catch(e){updOd('err','Erreur : '+e.message);}}
 async function odLogout(){if(msalApp&&odAcc){await msalApp.logoutPopup({account:odAcc});odAcc=null;updOd('','Déconnecté');}}
 async function getToken(){if(!msalApp||!odAcc)return null;try{const r=await msalApp.acquireTokenSilent({scopes:OD_SCOPES,account:odAcc});return r.accessToken;}catch(e){const r=await msalApp.acquireTokenPopup({scopes:OD_SCOPES});return r.accessToken;}}
-async function odSync(){if(!odConnected())return;updOd('sync','Synchronisation…');try{const tok=await getToken();let remote=null;const gr=await fetch(`https://graph.microsoft.com/v1.0/me/drive/root:/${OD_FILE}:/content`,{headers:{Authorization:'Bearer '+tok}});if(gr.ok){try{remote=await gr.json();}catch(e){}}const local=load();let mg=local;if(remote){mg=Object.assign({},remote,local);if(remote.days&&local.days)mg.days=Object.assign({},remote.days,local.days);if(remote.absences&&local.absences)mg.absences=[...(remote.absences||[]),...(local.absences||[])].filter((a,i,ar)=>ar.findIndex(b=>b.id===a.id)===i);}await fetch(`https://graph.microsoft.com/v1.0/me/drive/root:/${OD_FILE}:/content`,{method:'PUT',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(mg,null,2)});save(mg);const t=new Date();updOd('ok',`Synchro à ${pad(t.getHours())}:${pad(t.getMinutes())}`);renderAll();}catch(e){updOd('err','Erreur : '+e.message);}}
+async function odSync(){if(!odConnected())return;updOd('sync','Synchronisation…');try{const tok=await getToken();let remote=null;const gr=await fetch(`https://graph.microsoft.com/v1.0/me/drive/root:/${OD_FILE}:/content`,{headers:{Authorization:'Bearer '+tok}});if(gr.ok){try{remote=await gr.json();}catch(e){}}const local=load();let mg=local;if(remote){mg=mergeData(remote,local);}await fetch(`https://graph.microsoft.com/v1.0/me/drive/root:/${OD_FILE}:/content`,{method:'PUT',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(mg,null,2)});save(mg);const t=new Date();updOd('ok',`Synchro à ${pad(t.getHours())}:${pad(t.getMinutes())}`);renderAll();}catch(e){updOd('err','Erreur : '+e.message);}}
 function updOd(s,t){const d=document.getElementById('oddot');d.className='oddot'+(s==='ok'?' ok':s==='sync'?' sync':s==='err'?' err':'');document.getElementById('odstatus').textContent=t;}
 
 /* ══ NAVIGATION ONGLETS ══ */
@@ -462,6 +527,8 @@ tick();setInterval(tick,10000);
 setInterval(()=>{if(document.getElementById('s-badge').classList.contains('on'))renderBadge();},30000);
 document.getElementById('a-from').value=todayKey();
 document.getElementById('a-to').value=todayKey();
+document.getElementById('p-date').value=todayKey();
+onAbsFormChange();
 renderBadge();
 window.addEventListener('load',async()=>{msalApp=initMsal();if(msalApp){try{const accs=msalApp.getAllAccounts();if(accs.length){odAcc=accs[0];updOd('ok','Connecté : '+odAcc.username);}}catch(e){}}renderExportDirInfo();});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

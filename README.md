@@ -80,7 +80,9 @@ La synchronisation se fait automatiquement à chaque badgeage.
 - **Fin pause** → en revenant du déjeuner
 - **Départ** → en quittant le soir
 
-Les boutons se débloquent dans l'ordre. Une alerte apparaît si vous sortez des plages horaires ou si la pause est trop courte.
+Les boutons se débloquent dans l'ordre (la pause peut être sautée : *Départ* est disponible directement après *Arrivée*). Une alerte apparaît si vous sortez des plages horaires ou si la pause est trop courte.
+
+**Pause de midi** : la pause du planning (40 min par défaut) est toujours décomptée au minimum, même si elle n'est pas badgée ou si elle est plus courte. Une pause plus longue est décomptée à sa durée réelle. Pour un cas particulier, bouton **Forcer** (ou ✏️ dans l'historique) pour saisir la pause à décompter ce jour-là.
 
 ### Historique
 Consultez vos heures par **semaine**, **mois** ou **année**.  
@@ -89,6 +91,10 @@ Le bilan affiche le total travaillé et le cumul des heures supplémentaires/dé
 ### Absences
 Enregistrez vos **CP, RTT, maladies, formations**…  
 Les jours d'absence sont exclus du calcul des heures supplémentaires.
+Les **CP et RTT** peuvent être posés en **½ journée (matin ou après-midi)** : l'objectif du jour est alors divisé par deux et les heures badgées dans l'autre ½ journée sont comptées.
+
+### Heures sup payées
+Dans l'onglet **Absences**, déclarez les heures sup payées (date + durée). Elles sont déduites du compteur d'heures sup à cette date ; l'historique affiche les heures effectuées, les heures payées et le solde.
 
 ### Réglages
 - **Planning hebdomadaire** : modifiez les horaires et activer/désactiver chaque jour
